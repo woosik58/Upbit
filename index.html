@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="업비트 원화마켓 스윙 매매 도우미 — 하루 두 번 확인">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>UPBIT SWING</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">S</span><div><b>UPBIT SWING</b><small>DAILY · 2~10 DAYS · RULE BASED</small></div></div>
+  <div class="live" id="live"><i></i><span id="liveText">준비 중</span></div>
+</header>
+<div class="progress"><div id="prog"></div></div>
+
+<main>
+  <!-- 오늘 신호 -->
+  <section class="tab" id="tab-sig">
+    <div class="card regime" id="regime"><span class="muted">시장 국면 분석 중…</span></div>
+    <div class="status-row" id="statusRow"></div>
+    <div class="section-head"><div><span class="eyebrow">TODAY · 어제 마감 일봉 기준</span><h2>오늘의 매수 후보</h2>
+      <p>오전 9시에 일봉이 마감되면 정해지고, 하루 동안 바뀌지 않습니다.</p></div></div>
+    <div id="sigList"><div class="card loading"><div class="spinner"></div><b>1년치 일봉을 불러오는 중입니다</b><span id="loadText">처음 열 때 20~30초 걸립니다.</span></div></div>
+    <div class="card note">
+      <b>매수 방법</b>
+      <ol>
+        <li>진입가 근처에 <b>지정가</b>로 매수합니다. 기준가(어제 종가)보다 3% 넘게 올라 있으면 추격하지 않습니다.</li>
+        <li>매수하자마자 이 앱의 '보유' 탭에 기록하고, 손절가를 지킵니다. <b>물타기는 하지 않습니다.</b></li>
+        <li>수익이 +1R(손절폭만큼)이 되면 손절가를 매수가로 올립니다. 목표가에 닿거나 10일이 지나면 매도합니다.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 1시간봉 스캔 -->
+  <section class="tab hidden" id="tab-h1">
+    <div class="section-head"><div><span class="eyebrow">1H SCANNER · 완성된 1시간봉 기준</span><h2>1시간봉 스캔</h2>
+      <p>거래대금 상위 코인 중 5·20 골든크로스, 이평선 정배열, 일목 구름(매물대) 돌파 직전 코인을 찾습니다. 5분마다 자동 갱신됩니다.</p></div></div>
+    <div class="chips" id="h1Chips"></div>
+    <div class="row-between"><span class="muted small" id="h1Info">탭을 열면 스캔을 시작합니다.</span><button class="btn" id="h1Refresh">↻ 다시 스캔</button></div>
+    <div id="h1List"></div>
+    <div class="card note small">
+      <b>조건 설명</b>
+      <ol>
+        <li><b>5·20 골든크로스:</b> 최근 6시간 안에 5시간 이평선이 20시간 이평선을 위로 뚫었고, 지금도 위에 있는 코인</li>
+        <li><b>정배열:</b> 가격 &gt; 5 &gt; 20 &gt; 60 &gt; 120시간선. '막 완성'은 정배열이 된 지 6시간 이내</li>
+        <li><b>구름 돌파 전:</b> 일목균형표 구름(매물대) 안에 있거나, 구름 아래 5% 이내까지 올라온 코인. 구름이 얇을수록, 전환선이 기준선 위일수록 돌파 가능성이 높다고 봅니다.</li>
+      </ol>
+      1시간봉 신호는 몇 시간 만에 바뀝니다. 스윙 매수 여부는 '오늘 신호'의 규칙으로 정하고, 이 탭은 <b>진입 타이밍</b>을 고르는 데 쓰세요. 오늘 스윙 후보와 겹치는 코인에는 '스윙 후보' 표시가 붙습니다.
+    </div>
+  </section>
+
+  <!-- 보유 -->
+  <section class="tab hidden" id="tab-hold">
+    <div class="section-head"><div><span class="eyebrow">POSITIONS</span><h2>보유 종목</h2><p>현재가는 20초마다 갱신됩니다. 각 종목의 할 일을 확인하세요.</p></div></div>
+    <div id="holdList"></div>
+    <div class="card">
+      <h3 id="formTitle">매수 기록 추가</h3>
+      <div class="form">
+        <label>코인 <input id="fCode" list="codeList" placeholder="예: XRP" autocomplete="off"></label>
+        <label>매수가(원) <input id="fPrice" type="number" step="any" inputmode="decimal"></label>
+        <label>수량 <input id="fQty" type="number" step="any" inputmode="decimal"></label>
+        <label>매수일 <input id="fDate" type="date"></label>
+        <label>손절가(원) <input id="fStop" type="number" step="any" inputmode="decimal" placeholder="비우면 자동"></label>
+        <label>목표가(원) <input id="fTarget" type="number" step="any" inputmode="decimal" placeholder="비우면 자동"></label>
+      </div>
+      <p class="muted small" id="fHint">손절가를 비워두면 변동성(ATR) 기준으로 자동 계산합니다.</p>
+      <button class="btn primary" id="fAdd">보유 종목에 추가</button>
+      <datalist id="codeList"></datalist>
+    </div>
+  </section>
+
+  <!-- 매매일지 -->
+  <section class="tab hidden" id="tab-jour">
+    <div class="section-head"><div><span class="eyebrow">JOURNAL</span><h2>매매일지</h2><p>실제 결과로 '규칙을 지킨 매매'와 '감으로 한 매매'를 비교합니다.</p></div></div>
+    <div id="jourStats"></div>
+    <div id="jourList"></div>
+  </section>
+
+  <!-- 검증 -->
+  <section class="tab hidden" id="tab-test">
+    <div class="section-head"><div><span class="eyebrow">BACKTEST</span><h2>최근 1년 검증</h2><p>이 앱의 규칙을 지난 1년 동안 그대로 따랐다면 어땠는지 계산한 결과입니다.</p></div></div>
+    <div id="testBody"><div class="card loading"><div class="spinner"></div><b>데이터를 불러오는 중입니다</b></div></div>
+  </section>
+
+  <!-- 설정 -->
+  <section class="tab hidden" id="tab-set">
+    <div class="section-head"><div><span class="eyebrow">SETTINGS</span><h2>설정</h2></div></div>
+    <div class="card">
+      <div class="line"><div><b>운용 자금</b><small>수량·위험액 계산 기준</small></div><input id="sCapital" class="num" type="number" step="100000" inputmode="numeric"></div>
+      <div class="line"><div><b>1회 위험</b><small>손절 시 잃는 돈 (자금 대비)</small></div>
+        <select id="sRisk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select></div>
+      <div class="line"><div><b>동시 보유 최대</b><small>이 수를 넘으면 신규 매수 신호를 내지 않음</small></div>
+        <select id="sMax"><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+      <p class="muted small" id="sSummary"></p>
+    </div>
+    <div class="card">
+      <h3>텔레그램 자동 알림</h3>
+      <p class="muted small">매일 오전 9시 5분(오늘 후보)과 밤 9시(보유 점검)에 텔레그램으로 알림을 받습니다. 휴대폰에서 이 앱을 열지 않아도 됩니다. 설정 방법은 README의 '텔레그램 알림 설정'을 보세요.</p>
+      <p class="muted small">밤 9시 보유 점검을 받으려면, 아래 버튼으로 보유 종목을 복사해 GitHub 저장소의 <code>holdings.json</code>에 붙여넣으세요.</p>
+      <button class="btn" id="copyHold">holdings.json 내용 복사</button>
+    </div>
+    <div class="card">
+      <h3>데이터 백업</h3>
+      <p class="muted small">보유 종목과 매매일지는 이 기기에만 저장됩니다. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업하세요.</p>
+      <div class="btns"><button class="btn" id="bkOut">백업 파일 저장</button><label class="btn">백업 불러오기<input id="bkIn" type="file" accept="application/json" hidden></label></div>
+    </div>
+    <div class="disclaimer">본 앱은 교육·정보 제공용 도구이며 투자자문이 아닙니다. 과거 검증 결과는 미래 수익을 보장하지 않습니다. 자동 주문 기능은 없으며, 모든 매매 판단과 책임은 본인에게 있습니다.</div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <a data-tab="sig" class="selected"><span>◎</span>오늘 신호</a>
+  <a data-tab="h1"><span>⏱</span>1시간</a>
+  <a data-tab="hold"><span>▤</span>보유</a>
+  <a data-tab="jour"><span>✎</span>매매일지</a>
+  <a data-tab="test"><span>⌁</span>검증</a>
+  <a data-tab="set"><span>⚙</span>설정</a>
+</nav>
+<div id="toast" class="toast" role="status"></div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
