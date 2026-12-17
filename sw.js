@@ -1,5 +1,5 @@
 /* 네트워크 우선: 업데이트가 바로 반영되고, 오프라인일 때만 캐시 사용 */
-const CACHE='upbit-swing-v2';
+const CACHE='upbit-swing-v3';
 const ASSETS=['./','./index.html','./styles.css','./engine.js','./app.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(a=>c.add(a).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

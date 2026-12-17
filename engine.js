@@ -189,17 +189,27 @@ function pickUniverse(seriesList, warned=new Set(), n=50, cfg=DEFAULTS){
 }
 
 /* ---------- 업비트 API (요청 속도 제한 포함) ---------- */
-function makeApi(base='https://api.upbit.com/v1', fetchFn=(typeof fetch!=='undefined'?fetch.bind(root):null)){
+function makeApi(base='https://api.upbit.com/v1', fetchFn=(typeof fetch!=='undefined'?fetch.bind(root):null), gap=220){
+  // 업비트 시세 API는 초당 요청 수 제한이 있습니다. 천천히(초당 약 4~5회) 보내고,
+  // 429(한도 초과)가 오면 1→2→4→8→15초씩 늘려 기다렸다가 다시 시도합니다.
   let next=0; const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   async function get(path){
-    for(let k=0;k<5;k++){
-      const now=Date.now(), wait=Math.max(0,next-now); next=Math.max(now,next)+130; if(wait) await sleep(wait);
-      const r=await fetchFn(base+path,{headers:{accept:'application/json'}});
-      if(r.status===429){ await sleep(1200); continue; }
-      if(!r.ok) throw new Error('Upbit API '+r.status+' '+path);
+    let lastErr='';
+    for(let k=0;k<7;k++){
+      const now=Date.now(), wait=Math.max(0,next-now); next=Math.max(now,next)+gap; if(wait) await sleep(wait);
+      let r;
+      try{ r=await fetchFn(base+path); }
+      catch(e){ lastErr='네트워크 오류'; await sleep(1000*(k+1)); continue; }
+      if(r.status===429||r.status===418){
+        lastErr='요청 한도 초과'; const back=Math.min(15000,1000*2**k)+Math.random()*500;
+        next=Date.now()+back; await sleep(back); continue;
+      }
+      if(!r.ok) throw new Error('Upbit API '+r.status);
+      const rem=r.headers&&r.headers.get?r.headers.get('Remaining-Req'):null, m=rem&&/sec=(\d+)/.exec(rem);
+      if(m&&+m[1]<=1) next=Math.max(next,Date.now()+1000);   // 이번 초 남은 요청이 거의 없으면 1초 쉬기
       return r.json();
     }
-    throw new Error('요청 한도 초과');
+    throw new Error(lastErr||'요청 실패');
   }
   async function days(code, count=400){
     let all=[], to='';

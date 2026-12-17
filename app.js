@@ -12,6 +12,33 @@ let cfg={...E.DEFAULTS,...store.get('cfg',{})};
 let holdings=store.get('holdings',[]), journal=store.get('journal',[]);
 let D=null, BT=null, BT0=null, TODAY=null, prices=new Map(), names=new Map();
 const api=E.makeApi();
+
+/* ---------- 일봉 저장(IndexedDB): 한 번 받은 일봉은 휴대폰에 보관하고, 다음부터는 최근 며칠치만 받음 ---------- */
+const idb=(()=>{ let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{ try{ const q=indexedDB.open('upbit-swing',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('days'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }catch(e){rej(e)} }));
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{ const t=db.transaction('days',mode), st=t.objectStore('days'), r=fn(st);
+    t.oncomplete=()=>res(r&&r.result); t.onerror=()=>rej(t.error); }));
+  return { get:k=>tx('readonly',st=>st.get(k)).catch(()=>null), set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>null),
+           clear:()=>tx('readwrite',st=>st.clear()).catch(()=>null) };
+})();
+const slim=x=>({candle_date_time_kst:x.candle_date_time_kst,candle_date_time_utc:x.candle_date_time_utc,opening_price:x.opening_price,
+  high_price:x.high_price,low_price:x.low_price,trade_price:x.trade_price,candle_acc_trade_price:x.candle_acc_trade_price});
+let cacheHits=0;
+async function cachedDays(code,count=400){
+  const today=E.candleDay(), c=await idb.get(code);
+  if(c&&c.count>=count&&c.day===today&&Date.now()-c.at<3*3600e3){ cacheHits++; return c.cs; }   // 오늘 3시간 이내에 받은 것은 그대로 사용
+  let cs;
+  if(c&&c.count>=count&&c.cs.length){
+    const recent=(await api.get(`/candles/days?market=${code}&count=15`)).reverse().map(slim);
+    const from=recent[0].candle_date_time_kst;
+    cs=c.cs.filter(x=>x.candle_date_time_kst<from).concat(recent).slice(-count);
+    if(c.day!==today && (Date.parse(today)-Date.parse(c.day))/864e5>12) cs=(await api.days(code,count)).map(slim); // 너무 오래되면 전체 새로 받기
+  } else cs=(await api.days(code,count)).map(slim);
+  idb.set(code,{day:today,at:Date.now(),count,cs});
+  return cs;
+}
+const capi={...api, days:cachedDays};
 const nameOf=code=>names.get(code)||code.replace('KRW-','');
 const sym=code=>code.replace('KRW-','');
 const save=()=>{store.set('holdings',holdings);store.set('journal',journal)};
@@ -324,7 +351,8 @@ setInterval(()=>{ if(!$('#tab-h1').classList.contains('hidden')) loadHourly(); }
 (async function init(){
   renderSettings(); fillForm({}); renderHold(); renderJournal();
   try{
-    D=await E.loadAll(api,{onProgress:(k,n)=>{ $('#prog').style.width=(k/n*100)+'%'; $('#loadText').textContent=`일봉 불러오는 중… ${k}/${n}`; }});
+    cacheHits=0;
+    D=await E.loadAll(capi,{onProgress:(k,n)=>{ $('#prog').style.width=(k/n*100)+'%'; $('#loadText').textContent=`일봉 불러오는 중… ${k}/${n}`; }});
     D.markets.forEach(m=>names.set(m.market,m.korean_name));
     $('#codeList').innerHTML=D.markets.map(m=>`<option value="${esc(sym(m.market))}">${esc(m.korean_name)}</option>`).join('');
     D.tickers.forEach((t,k)=>prices.set(k,t));
@@ -338,7 +366,8 @@ setInterval(()=>{ if(!$('#tab-h1').classList.contains('hidden')) loadHourly(); }
     let day=E.kstToday(); setInterval(()=>{ if(E.kstToday()!==day){ location.reload(); } },60000);
   }catch(e){
     $('#prog').style.width='0'; $('#liveText').textContent='연결 오류';
-    $('#sigList').innerHTML=`<div class="card muted small">업비트 시세를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요.<br><small>${esc(e.message)}</small></div>`;
+    $('#sigList').innerHTML=`<div class="card small"><b>업비트 시세를 불러오지 못했습니다.</b><br><span class="muted">${esc(e.message)}${/한도/.test(e.message)?' — 업비트가 요청이 너무 많다고 거절했습니다. 1~2분 뒤 다시 시도하세요. 이미 받은 일봉은 저장되어 있어 다음엔 더 빨리 끝납니다.':' — 인터넷 연결을 확인하세요.'}</span>
+      <div class="btns"><button class="btn primary" onclick="location.reload()">다시 시도</button></div></div>`;
   }
 })();
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
